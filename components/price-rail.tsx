@@ -9,7 +9,6 @@ import { productHref } from '@/lib/ref';
 import { CLOSE_MATCH } from '@/lib/text';
 import { ProductImage } from './product-card';
 
-const PLOT = 120;
 type Side = 'min' | 'max';
 
 /**
@@ -51,9 +50,11 @@ export function PriceRail({
     return () => observer.disconnect();
   }, []);
 
+  // A short search doesn't need room for tall stacks.
+  const plotHeight = listings.length > 30 ? 120 : 76;
   const scale = useMemo(() => railScale(listings.map((l) => l.total)), [listings]);
   const byId = useMemo(() => new Map(listings.map((l) => [l.id, l])), [listings]);
-  const { dots, radius } = useMemo(() => fitDots(listings.map((l) => ({ id: l.id, at: scale.at(l.total) })), Math.max(width, 40), PLOT), [listings, scale, width]);
+  const { dots, radius } = useMemo(() => fitDots(listings.map((l) => ({ id: l.id, at: scale.at(l.total) })), Math.max(width, 40), plotHeight), [listings, scale, width, plotHeight]);
   // Sizes for one person, other colors and near misses can cost less than the lowest price.
   const isSimilar = (l: Listing) => exactOnly && (l.match < CLOSE_MATCH || Boolean(l.fitNote || l.colorNote || l.sizeNote));
 
@@ -166,7 +167,7 @@ export function PriceRail({
       <div
         ref={plot}
         className="relative mt-5 cursor-pointer select-none"
-        style={{ height: PLOT, touchAction: 'pan-y' }}
+        style={{ height: plotHeight, touchAction: 'pan-y' }}
         onPointerMove={(e) => !drag && setActiveId(nearest(e))}
         onPointerDown={(e) => {
           if (e.pointerType !== 'mouse') e.currentTarget.setPointerCapture(e.pointerId);

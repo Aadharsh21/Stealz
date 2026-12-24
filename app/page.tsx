@@ -75,7 +75,7 @@ export default function HomePage() {
     <>
       <section className="mx-auto max-w-4xl px-4 pb-16 pt-12 text-center sm:px-6 sm:pb-20 sm:pt-24">
         <h1 className="text-display">Find the real steal.</h1>
-        <p className="mx-auto mt-5 max-w-[34rem] text-intro text-ink-soft">
+        <p className="mx-auto mt-5 max-w-[34rem] text-balance text-intro text-ink-soft">
           Search any bag, shoe or jacket. We check the stores, add the tax and shipping you&rsquo;d pay, and leave out the fakes.
         </p>
         <div className="mx-auto mt-9 max-w-[40rem] text-left">
