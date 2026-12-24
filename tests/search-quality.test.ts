@@ -8,6 +8,9 @@ import type { ProviderItem } from '../lib/providers/types';
 import { didYouMean, queryFromUrl } from '../lib/query';
 import { cleanStoreName, isResaleMarket } from '../lib/stores';
 import { suggest } from '../lib/suggestions';
+import { niceAmount, railScale, stackDots } from '../lib/price-rail';
+import type { ResultsState } from '../lib/results-state';
+import { DEFAULT_RESULTS, readResultsState, writeResultsState } from '../lib/results-state';
 import { matchScore } from '../lib/text';
 import type { ResolvedLocation } from '../lib/types';
 
@@ -118,4 +121,29 @@ test('suggestions forgive a typo and offer brands', () => {
   assert.ok(suggest('nik', 'US').some((s) => s.kind === 'brand' && s.text === 'Nike'));
   assert.ok(suggest('coach tab', 'US')[0].text.startsWith('Coach Tabby'));
   assert.deepEqual(suggest('zzzzqq', 'US'), []);
+});
+
+test('filters survive a trip through the web address', () => {
+  const state: ResultsState = {
+    sort: 'total', view: 'listings',
+    filters: { ...DEFAULT_FILTERS, onSale: true, maxPrice: 250, stores: ["Macy's", 'H&M'], departments: ['women'], brands: ['Coach'] },
+  };
+  const p = writeResultsState(new URLSearchParams('q=coach+tabby&sort=old'), state);
+  assert.equal(p.get('q'), 'coach tabby');
+  assert.deepEqual(readResultsState(new URLSearchParams(p.toString())), state);
+  assert.equal(writeResultsState(p, DEFAULT_RESULTS).toString(), 'q=coach+tabby');
+  assert.deepEqual(readResultsState(new URLSearchParams('sort=junk&days=-4&dept=aliens')), DEFAULT_RESULTS);
+});
+
+test('price rail: dots never overlap until rows run out, and amounts round to friendly numbers', () => {
+  const scale = railScale([40, 100, 5000]);
+  assert.equal(scale.at(40), 0);
+  assert.equal(scale.at(5000), 1);
+  assert.ok(Math.abs(scale.amount(scale.at(100)) - 100) < 0.01);
+  assert.equal(railScale([50, 50]).at(50), 0.5);
+  const dots = stackDots(Array.from({ length: 7 }, (_, i) => ({ id: String(i), at: 0.5 })), 300, 104, 5);
+  for (const a of dots) for (const b of dots) if (a.id !== b.id) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 10);
+  assert.ok(dots.every((d) => d.y >= 5 && d.y <= 99));
+  assert.equal(niceAmount(437.2, 'down'), 435);
+  assert.equal(niceAmount(437.2, 'up'), 440);
 });

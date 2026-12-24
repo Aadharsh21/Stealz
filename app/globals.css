@@ -947,3 +947,131 @@ input:focus-visible + .switch-track {
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
 }
+
+/* ---------- Price rail ---------- */
+
+/* One dot per listing. They rise into place in price order once, then respond to you: a dot
+   under the pointer grows, and dots outside the range fade back. */
+.rail-dot {
+  position: absolute;
+  border-radius: 999px;
+  background: var(--ink);
+  opacity: 0.16;
+  transition:
+    opacity 160ms ease-out,
+    transform 180ms var(--ease-out);
+  animation: rail-in 420ms var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * 24ms);
+}
+.rail-dot[data-on] {
+  opacity: 0.72;
+}
+.rail-dot[data-state="resale"] {
+  background: transparent;
+  border: 1.5px solid var(--muted);
+}
+.rail-dot[data-state="similar"] {
+  background: var(--muted);
+}
+.rail-dot[data-state="similar"][data-on]:not([data-active]) {
+  opacity: 0.45;
+}
+.rail-dot[data-state="best"] {
+  z-index: 1;
+  background: var(--sticker);
+}
+.rail-dot[data-state="best"][data-on] {
+  opacity: 1;
+  transform: scale(1.25);
+}
+.rail-dot[data-active] {
+  z-index: 2;
+  opacity: 1;
+  transform: scale(1.8);
+}
+@keyframes rail-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+/* 44px to grab, 28px to look at. */
+.rail-handle {
+  position: absolute;
+  top: 0;
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-left: -1.375rem;
+  place-items: center;
+  border-radius: 999px;
+  cursor: grab;
+  touch-action: none;
+}
+.rail-handle > span {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 999px;
+  background: var(--knob);
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.08),
+    0 1px 3px rgba(0, 0, 0, 0.16),
+    0 6px 14px rgba(0, 0, 0, 0.12);
+  transition: transform 160ms var(--ease-out);
+}
+.rail-handle[data-dragging] {
+  cursor: grabbing;
+}
+.rail-handle[data-dragging] > span {
+  transform: scale(1.14);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rail-dot {
+    animation: none;
+  }
+  .rail-dot[data-active] {
+    transform: scale(1.4);
+  }
+}
+
+/* ---------- Price tag vs. at your door (home page) ---------- */
+
+/* Shipping and tax grow onto each bar, then the stores change places. */
+.totals-demo {
+  --row: 4.5rem;
+  height: calc(var(--row) * 4 - 1.25rem);
+}
+.totals-row {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  transform: translateY(calc(var(--rank) * var(--row)));
+  transition: transform 560ms var(--ease-in-out) 260ms;
+}
+.totals-bar {
+  position: absolute;
+  inset-block: 0;
+  transition: background-color 200ms ease 260ms;
+}
+.totals-bar:first-child {
+  border-radius: 4px 0 0 4px;
+}
+.totals-extra {
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 260ms var(--ease-out);
+}
+[data-mode="door"] .totals-extra {
+  transform: none;
+}
+[data-mode="door"] .totals-late {
+  transition-delay: 140ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .totals-row,
+  .totals-extra {
+    transition: none;
+  }
+}

@@ -5,13 +5,26 @@ import { useRouter } from 'next/navigation';
 import { COUNTRIES } from '@/lib/countries';
 import { track } from '@/lib/analytics';
 import { addRecentSearch, clearRecentSearches, loadRecentSearches } from '@/lib/storage';
+import { queryFromUrl } from '@/lib/query';
 import { popularSearches, suggest } from '@/lib/suggestions';
 import { ClockIcon, SearchIcon, XIcon } from './icons';
 import { useLocation } from './location-provider';
 
 interface Option {
   text: string;
-  kind: 'recent' | 'popular' | 'suggestion';
+  kind: 'recent' | 'popular' | 'item' | 'brand';
+}
+
+/** Fades what's already typed so the part a suggestion adds stands out. */
+function Completion({ text, typed }: { text: string; typed: string }) {
+  const start = typed.trimStart();
+  if (!start || !text.toLowerCase().startsWith(start.toLowerCase())) return <>{text}</>;
+  return (
+    <>
+      <span className="text-muted">{text.slice(0, start.length)}</span>
+      <span className="font-medium">{text.slice(start.length)}</span>
+    </>
+  );
 }
 
 export function SearchBox({
@@ -45,12 +58,14 @@ export function SearchBox({
         .map((text) => ({ text, kind: 'popular' as const }));
       return [...r, ...p];
     }
-    return suggest(value, country).map((text) => ({ text, kind: 'suggestion' as const }));
+    return suggest(value, country);
   }, [value, recent, country]);
 
   function go(query: string) {
-    const q = query.trim();
+    // A pasted product link turns into a search for that product.
+    const q = (queryFromUrl(query) ?? query).trim();
     if (q.length < 2) return;
+    setValue(q);
     addRecentSearch(q);
     track('search_submitted', { query: q, country });
     setOpen(false);
@@ -89,7 +104,7 @@ export function SearchBox({
       className="relative w-full"
     >
       {/* One field, one ring: the field lights up as a whole when the input inside is focused. */}
-      <div data-size={size} className={`search-field ${large ? 'h-16 pl-5 pr-2' : 'h-10 pl-3.5 pr-1'}`}>
+      <div data-size={size} className={`search-field ${large ? 'h-16 pl-4 pr-2 sm:pl-5' : 'h-10 pl-3.5 pr-1'}`}>
         <SearchIcon size={large ? 22 : 17} strokeWidth={2} className="shrink-0 text-muted" />
         <label htmlFor={`${listId}-input`} className="sr-only">
           Search for an item
@@ -112,7 +127,7 @@ export function SearchBox({
           autoCapitalize="none"
           spellCheck={false}
           enterKeyHint="search"
-          placeholder="Search a brand or item"
+          placeholder={large ? 'Brand, item or link' : 'Search a brand or item'}
           role="combobox"
           aria-expanded={showList}
           aria-controls={listId}
@@ -136,7 +151,7 @@ export function SearchBox({
         <button
           type="submit"
           className={`press shrink-0 rounded-full bg-ink font-semibold text-paper hover:bg-ink/85 ${
-            large ? 'h-12 px-6 text-callout' : 'h-8 px-3.5 text-footnote'
+            large ? 'h-12 px-5 text-callout sm:px-6' : 'h-8 px-3.5 text-footnote'
           }`}
         >
           {large ? (
@@ -187,7 +202,10 @@ export function SearchBox({
                 ) : (
                   <SearchIcon size={16} className="shrink-0 text-muted" />
                 )}
-                <span className="truncate">{opt.text}</span>
+                <span className="min-w-0 flex-1 truncate">
+                  <Completion text={opt.text} typed={opt.kind === 'recent' || opt.kind === 'popular' ? '' : value} />
+                </span>
+                {opt.kind === 'brand' && <span className="shrink-0 text-footnote text-muted">Brand</span>}
               </li>
             ))}
           </ul>

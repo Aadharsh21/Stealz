@@ -3,11 +3,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import type { ProductResponse } from '@/lib/types';
+import type { ProductRef, ProductResponse } from '@/lib/types';
 import { ApiClientError, getJson, locationParams, timeAgo } from '@/lib/client';
 import { COUNTRIES } from '@/lib/countries';
 import { formatMoney } from '@/lib/money';
-import { productHref } from '@/lib/ref';
+import { resultsHref } from '@/lib/results-state';
+import { decodeRef, productHref } from '@/lib/ref';
 import { cheapestOf } from '@/lib/scoring';
 import { track } from '@/lib/analytics';
 import { isWatched, toggleWatch, updateWatchPrice } from '@/lib/storage';
@@ -113,19 +114,18 @@ function ShareButton({ title }: { title: string }) {
   );
 }
 
-function ProductSkeleton() {
+/** The photo and name are already in the link, so they show while the stores are being checked. */
+function ProductSkeleton({ known, place }: { known: ProductRef | null; place?: string }) {
   return (
     <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]" aria-busy="true">
-      <Skeleton className="aspect-square rounded-tile" />
+      {known ? <ProductImage src={known.img} alt={known.title} className="aspect-square" /> : <Skeleton className="aspect-square rounded-tile" />}
       <div>
-        <Skeleton className="h-4 w-24" />
-        <Skeleton className="mt-3 h-9 w-4/5" />
-        <Skeleton className="mt-3 h-5 w-2/3" />
+        {known ? <h1 className="break-words text-title2">{known.title}</h1> : <Skeleton className="h-9 w-4/5" />}
+        <p className="mt-3 text-callout text-ink-soft" role="status">
+          Comparing stores{place ? ` for ${place}` : ''}…
+        </p>
         <Skeleton className="mt-8 h-64 rounded-card" />
       </div>
-      <p className="sr-only" role="status">
-        Comparing stores…
-      </p>
     </div>
   );
 }
@@ -133,6 +133,7 @@ function ProductSkeleton() {
 export function ProductView() {
   const params = useSearchParams();
   const encodedRef = params.get('ref') ?? '';
+  const known = useMemo(() => decodeRef(encodedRef), [encodedRef]);
   const { location, ready, openPicker } = useLocation();
   const [state, setState] = useState<State>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
@@ -197,18 +198,18 @@ export function ProductView() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 pb-10 pt-4 sm:px-6 sm:pt-6">
-      {data?.ref.q && (
+      {known && (
         <Link
-          href={`/search?q=${encodeURIComponent(data.ref.q)}`}
+          href={resultsHref(known.q)}
           className="press -ml-1.5 inline-flex max-w-full items-center gap-0.5 rounded-full py-1.5 pl-0.5 pr-2.5 text-subhead font-medium text-accent-ink hover:bg-fill"
         >
           <ChevronLeftIcon size={18} strokeWidth={2.4} className="shrink-0" />
-          <span className="truncate">Results for &ldquo;{data.ref.q}&rdquo;</span>
+          <span className="truncate">Results for &ldquo;{known.q}&rdquo;</span>
         </Link>
       )}
 
       <div className="mt-4">
-        {state.status === 'loading' && <ProductSkeleton />}
+        {state.status === 'loading' && <ProductSkeleton known={known} place={location?.label} />}
         {state.status === 'error' && (
           <div className="max-w-2xl">
             <Notice tone={state.code === 'rate_limited' || state.code === 'budget' ? 'warn' : 'error'} icon={<AlertIcon />}>

@@ -6,7 +6,7 @@ import { useLocation } from './location-provider';
 
 export function HomePopular({ center = false }: { center?: boolean }) {
   const { location } = useLocation();
-  const items = popularSearches(location?.country ?? 'US').slice(0, 5);
+  const items = popularSearches(location?.country ?? 'US').slice(0, 4);
   return (
     <div
       className={`shelf -mx-4 mt-5 flex items-center gap-2 overflow-x-auto px-4 py-1 scrollbar-none sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 ${

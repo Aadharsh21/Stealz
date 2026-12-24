@@ -17,6 +17,8 @@ export function BestPick({ offers }: { offers: Offer[] }) {
   const cheapest = cheapestOf(offers);
   const fastest = fastestOf(offers);
   if (!best) return null;
+  // Weighing price against speed only means something when stores say when they'd deliver.
+  const canWeigh = offers.length > 1 && offers.some((o) => o.delivery.maxDays != null);
   const reason = explainPick(best, cheapest, fastest);
 
   return (
@@ -42,7 +44,7 @@ export function BestPick({ offers }: { offers: Offer[] }) {
         {reason}
       </p>
 
-      <div className="mt-4">
+      {canWeigh && (<div className="mt-4">
         <label htmlFor={sliderId} className="sr-only">
           Balance between lowest price and fastest delivery
         </label>
@@ -62,7 +64,7 @@ export function BestPick({ offers }: { offers: Offer[] }) {
           <span>Cheapest</span>
           <span>Fastest</span>
         </div>
-      </div>
+      </div>)}
 
       {best.link && (
         <a

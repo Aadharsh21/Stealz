@@ -81,61 +81,59 @@ export function salePercent(l: Listing): number | null {
   return l.discountNote ? null : (discountPercent(l.price, l.originalPrice) ?? l.discountPct ?? null);
 }
 
+/** What a listing's price covers, in a few words. */
+export function shippingNote(l: Listing): string {
+  const fee = l.currency === 'USD' ? 'shipping' : 'delivery';
+  if (l.shipping.free) return `Free ${fee} included`;
+  if (l.shipping.cost != null) return `Includes ${fee}`;
+  if (l.shipping.threshold != null) return l.shipping.label;
+  return l.isResale ? `Before ${fee} and buyer fees` : `Before ${fee}`;
+}
+
 function sellerBadges(l: Listing, hideSale = false) {
   const pct = hideSale ? null : salePercent(l);
-  return (
-    <>
-      {l.colorNote && <Badge tone="warn">{l.colorNote}</Badge>}
-      {l.priceWarning && <Badge tone="warn">Check this price</Badge>}
-      {l.tags.includes('Unverified seller') && <Badge tone="warn">Unverified seller</Badge>}
-      {pct != null && <Badge tone="sale">{pct}% off</Badge>}
-      {l.discountNote && <Badge tone="warn">Inflated discount</Badge>}
-      {l.shipping.free && <Badge>Free shipping</Badge>}
-      {l.isBrandStore && <Badge tone="info">Brand store</Badge>}
-      {l.isMarketplace && <Badge tone="warn">Marketplace seller</Badge>}
-      {l.nearby && <Badge tone="good">{l.nearby}</Badge>}
-    </>
-  );
+  return [
+    l.colorNote && <Badge key="color" tone="warn">{l.colorNote}</Badge>,
+    l.fitNote && <Badge key="fit" tone="warn">{l.fitNote}</Badge>,
+    l.sizeNote && <Badge key="size">{l.sizeNote}</Badge>,
+    l.priceWarning && <Badge key="price" tone="warn">Check this price</Badge>,
+    l.tags.includes('Unverified seller') && <Badge key="seller" tone="warn">Unverified seller</Badge>,
+    pct != null && <Badge key="sale" tone="sale">{pct}% off</Badge>,
+    l.discountNote && <Badge key="inflated" tone="warn">Inflated discount</Badge>,
+    l.isBrandStore && <Badge key="brand" tone="info">Brand store</Badge>,
+    l.isResale ? <Badge key="resale">Resale site</Badge> : l.isMarketplace && <Badge key="market">Marketplace seller</Badge>,
+    l.nearby && <Badge key="near" tone="good">{l.nearby}</Badge>,
+  ].filter(Boolean) as React.ReactElement[];
 }
 
 export function ProductCard({ group, isCheapest }: { group: ProductGroup; isCheapest: boolean }) {
   const best = group.listings[0];
-  const more = group.storeCount - 1;
-  // On-sale items get a tag on the photo, from whichever store has the markdown.
-  const salePct = group.listings.map(salePercent).find((p): p is number => p != null) ?? null;
+  const salePct = salePercent(best);
+  const others = group.storeCount - 1;
+  const badges = sellerBadges(best, true).slice(0, 2);
   return (
-    <Link href={productHref(group.ref)} className="press-soft group block min-w-0">
+    <Link href={productHref(group.ref)} data-flip={group.key} className="press-soft group block min-w-0">
       <div className="relative">
-        <ProductImage src={group.image} alt={group.title} className="aspect-square" zoom />
+        <ProductImage src={group.image} alt="" className="aspect-square" zoom />
         {(isCheapest || salePct != null) && (
           <div className="absolute left-2.5 top-2.5 flex flex-col items-start gap-1.5">
-            {isCheapest && <Sticker animate>Lowest total</Sticker>}
+            {isCheapest && <Sticker animate>{best.totalIsComplete ? 'Lowest total' : 'Lowest price'}</Sticker>}
             {salePct != null && <DiscountTag>{salePct}% off</DiscountTag>}
           </div>
         )}
       </div>
-      <div className="mt-3">
-        {group.brand && <p className="truncate text-footnote font-medium text-muted">{group.brand}</p>}
-        <h3 className="mt-0.5 line-clamp-2 break-words text-subhead font-semibold text-ink">{group.title}</h3>
-        <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <Money amount={best.total} currency={best.currency} className="price text-[1.375rem] leading-none" />
-          {best.originalPrice != null && !best.discountNote && (
-            <WasPrice amount={best.originalPrice} currency={best.currency} className="text-footnote" />
-          )}
-        </div>
-        <p className="mt-1.5 text-footnote text-muted">
-          Total at <span className="font-semibold text-ink-soft">{best.store}</span>
-          {!best.totalIsComplete && ', plus shipping'}
-        </p>
-        <p className="mt-1 flex items-start gap-1.5 text-footnote text-ink-soft">
-          <TruckIcon size={15} className="mt-px shrink-0" />
-          <span className="min-w-0">{best.delivery.label}</span>
-        </p>
-        <div className="mt-2.5 flex flex-wrap gap-1.5">
-          {more > 0 && <Badge>{`${group.storeCount} stores`}</Badge>}
-          {sellerBadges(best, salePct != null)}
-        </div>
+      <div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        <Money amount={best.total} currency={best.currency} className="price text-[1.375rem] leading-none" />
+        {best.wasTotal != null && !best.discountNote && <WasPrice amount={best.wasTotal} currency={best.currency} className="text-footnote" />}
       </div>
+      <h3 className="mt-2 line-clamp-2 break-words text-subhead font-medium text-ink">{group.title}</h3>
+      <p className="mt-2 flex min-w-0 items-center gap-1.5 text-footnote">
+        <StoreLogo src={best.storeLogo} name={best.store} size={16} />
+        <span className="truncate font-semibold text-ink-soft">{best.store}</span>
+        {others > 0 && <span className="shrink-0 text-muted">+{others} more</span>}
+      </p>
+      <p className="mt-1 text-footnote text-muted">{best.delivery.maxDays != null ? best.delivery.label : shippingNote(best)}</p>
+      {badges.length > 0 && <div className="mt-2.5 flex flex-wrap gap-1.5">{badges}</div>}
     </Link>
   );
 }
@@ -152,13 +150,13 @@ export function ListingRow({ listing, isCheapest }: { listing: Listing; isCheape
           ? 'no tax'
           : 'plus tax';
   return (
-    <li className="grid grid-cols-[64px_minmax(0,1fr)] gap-4 py-4 sm:grid-cols-[72px_minmax(0,1fr)_auto]">
+    <li data-flip={l.id} className="grid grid-cols-[64px_minmax(0,1fr)] gap-4 py-4 sm:grid-cols-[72px_minmax(0,1fr)_auto]">
       <ProductImage src={l.image} alt="" radius="rounded-xl" className="h-16 w-16 sm:h-[72px] sm:w-[72px]" />
       <div className="min-w-0">
         <div className="flex min-w-0 items-center gap-2">
           <StoreLogo src={l.storeLogo} name={l.store} size={18} />
           <span className="truncate text-subhead font-semibold">{l.store}</span>
-          {isCheapest && <Sticker>Lowest total</Sticker>}
+          {isCheapest && <Sticker>{l.totalIsComplete ? 'Lowest total' : 'Lowest price'}</Sticker>}
         </div>
         <Link href={productHref(l.ref)} className="mt-1 line-clamp-1 text-subhead text-ink-soft hover:text-ink hover:underline">
           {l.title}
@@ -166,10 +164,12 @@ export function ListingRow({ listing, isCheapest }: { listing: Listing; isCheape
         <p className="tnum mt-1 text-footnote text-muted">
           <Money amount={l.price} currency={l.currency} /> item, {l.shipping.label.toLowerCase()}, {taxText}
         </p>
-        <p className="mt-1 flex items-start gap-1.5 text-footnote text-ink-soft">
-          <TruckIcon size={15} className="mt-px shrink-0" />
-          <span className="min-w-0">{l.delivery.label}</span>
-        </p>
+        {l.delivery.maxDays != null && (
+          <p className="mt-1 flex items-start gap-1.5 text-footnote text-ink-soft">
+            <TruckIcon size={15} className="mt-px shrink-0" />
+            <span className="min-w-0">{l.delivery.label}</span>
+          </p>
+        )}
         <div className="mt-2 flex flex-wrap gap-1.5">{sellerBadges(l)}</div>
       </div>
       <div className="col-span-2 flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:col-span-1 sm:flex-col sm:flex-nowrap sm:items-end sm:justify-start">

@@ -106,7 +106,7 @@ and **other colors**.
 | 📍 **Knows where you are** | Location detected automatically, or type a ZIP code, postcode, PIN code or pick your emirate. |
 | 🎯 **Deal score** | 0 to 100 with a plain verdict: buy now or wait. 80+ is a great deal. |
 | 🚩 **Fake discount check** | Flags "was" prices that no other store actually charges. |
-| 🕵️ **Originals only** | Copy shops, fake-looking listings, used, refurbished, resale and rentals are hidden, and it tells you how many. |
+| 🕵️ **Originals only** | Copy shops, fake-looking listings, used, refurbished and rentals are hidden, and it tells you how many. Resale sites like StockX are labeled and never beat a store for lowest price. |
 | 🗂️ **Store-style filters** | Category (Dresses, Jeans, Sneakers…), department, brand and price ranges worked out from the results, like a department store's filters. Books, perfume and other unrelated items are left out of fashion searches. |
 | 🎨 **Color check** | Calls out when a cheaper listing is actually a different color. |
 | 🏪 **Seller signals** | Brand stores, marketplace sellers, store ratings and return policies, so a sketchy cheap listing doesn't win by default. |

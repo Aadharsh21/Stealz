@@ -59,6 +59,8 @@ const SECTIONS: { title: string; body: React.ReactNode }[] = [
       <p>
         Listings marked used, pre-owned, refurbished or renewed are hidden, along with resale shops for designer goods.
         Marketplace sellers are labeled so you can judge them before buying, since authenticity of branded bags can vary.
+        Resale sites like StockX and GOAT sell unworn pairs but add buyer fees at checkout, so they&apos;re labeled too and
+        never win &ldquo;lowest price&rdquo; over a store.
       </p>
     ),
   },

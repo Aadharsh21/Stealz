@@ -38,7 +38,7 @@ function StoreBadges({ o }: { o: Offer }) {
       {o.priceWarning && <Badge tone="warn">Check this price</Badge>}
       {o.tags.includes('Unverified seller') && <Badge tone="warn">Unverified seller</Badge>}
       {o.isBrandStore && <Badge tone="info">Brand store</Badge>}
-      {o.isMarketplace && <Badge tone="warn">Marketplace seller</Badge>}
+      {o.isResale ? <Badge>Resale site</Badge> : o.isMarketplace && <Badge tone="warn">Marketplace seller</Badge>}
       {pct != null && <Badge tone="sale">{pct}% off</Badge>}
       {o.coupon && (
         <Badge tone="good">
