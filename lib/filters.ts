@@ -5,7 +5,7 @@
 import type { CurrencyCode, Listing, ProductGroup } from './types';
 import type { Department } from './category';
 import { formatMoney } from './money';
-import { cheapestOf, effectiveDays, effectiveTotal, fastestOf, isFlagged, rankOffers } from './scoring';
+import { cheapestOf, effectiveDays, effectiveTotal, fastestOf, headliners, isFlagged, rankOffers } from './scoring';
 import { discountPercent } from './offer';
 import { CLOSE_MATCH } from './text';
 
@@ -176,7 +176,7 @@ export function buildFacets(groups: ProductGroup[], currency: CurrencyCode): Fac
 }
 
 function bestDiscount(listings: Listing[]): number {
-  return Math.max(0, ...listings.map((l) => (l.discountNote ? 0 : discountPercent(l.price, l.originalPrice) ?? 0)));
+  return Math.max(0, ...listings.map((l) => (l.discountNote ? 0 : discountPercent(l.price, l.originalPrice) ?? l.discountPct ?? 0)));
 }
 
 export function filterGroups(groups: ProductGroup[], f: ResultFilters, sort: SortKey): ProductGroup[] {
@@ -245,5 +245,5 @@ export function filterListings(listings: Listing[], f: ResultFilters, sort: Sort
 export function cheapestListing(groups: ProductGroup[], scope: 'exact' | 'all' = 'all'): Listing | undefined {
   const all = groups.flatMap((g) => g.listings);
   const pool = scope === 'exact' ? all.filter((l) => l.match >= CLOSE_MATCH) : all;
-  return cheapestOf(pool.length > 0 ? pool : all);
+  return cheapestOf(headliners(pool.length > 0 ? pool : all));
 }

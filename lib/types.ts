@@ -85,6 +85,8 @@ export interface Offer {
   image?: string;
   price: number;
   originalPrice?: number;
+  /** The "was" price with the same shipping and tax as `total`, so the two can sit side by side. */
+  wasTotal?: number;
   /** Percent off the regular price: from the "was" price, or as the store states it. */
   discountPct?: number;
   currency: CurrencyCode;
@@ -100,6 +102,8 @@ export interface Offer {
   reviews?: number;
   isBrandStore?: boolean;
   isMarketplace?: boolean;
+  /** A resale site (StockX, GOAT): new pairs, but one seller's ask with fees added at checkout. */
+  isResale?: boolean;
   inStock?: boolean;
   coupon?: string;
   paymentNote?: string;
@@ -111,6 +115,10 @@ export interface Offer {
   priceWarning?: string;
   /** Set when this price is for a different color than the one searched for, e.g. "Green, not pink". */
   colorNote?: string;
+  /** Set when the item is for someone other than the shopper asked for, e.g. "Kids' size". */
+  fitNote?: string;
+  /** Set when the listing is a single size, e.g. "US 10 only". */
+  sizeNote?: string;
   /** True when the store gave no link and `link` is a search for the item instead. */
   linkIsSearch?: boolean;
   /** "In store, 3 mi" style availability near the shopper. */
@@ -174,6 +182,8 @@ export interface SearchSummary {
   fastest?: Listing;
   bestValue?: Listing;
   bestValueReason?: string;
+  /** Cheapest resale-site listing, when it asks less than the cheapest store. */
+  resale?: Listing;
   /** Whether the summary only covers listings that match the search closely. */
   scope: 'exact' | 'all';
 }
@@ -191,6 +201,8 @@ export interface SearchResponse {
   cached: boolean;
   fetchedAt: string;
   notices: string[];
+  /** A likely spelling fix for the search ("new balance 550" for "new balence 550"). */
+  didYouMean?: string;
   /** How many listings were hidden for being used, pre-owned or refurbished. */
   hiddenUsed: number;
   /** How many listings were hidden because they look like fakes or come from fake shops. */

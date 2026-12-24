@@ -19,6 +19,7 @@ import { wantedColorText } from './colors';
 import { markColorMismatches } from './deal';
 import { isFlagged } from './scoring';
 import { categorize, isOffTopic } from './category';
+import { didYouMean, queryFromUrl } from './query';
 import { normalize } from './text';
 import { couponsFromItems } from './coupon-codes';
 import { recordCoupons } from './coupons';
@@ -34,7 +35,7 @@ export interface RawSearch {
 }
 
 export function cleanQuery(input: string): string {
-  return input.replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+  return (queryFromUrl(input) ?? input).replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
 }
 
 /** Item price range for a search, in the shopper's currency. */
@@ -169,6 +170,7 @@ export async function runSearch(input: SearchInput): Promise<SearchOutcome> {
     cached: raw.cached,
     fetchedAt: raw.fetchedAt,
     notices: raw.notices,
+    didYouMean: didYouMean(query, raw.items.map((i) => i.title)),
     hiddenUsed,
     hiddenFakes,
     hiddenOffTopic,

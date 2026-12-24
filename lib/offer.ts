@@ -7,7 +7,7 @@ import { COUNTRIES } from './countries';
 import { makeShipping, unknownDelivery } from './delivery';
 import type { ParseContext } from './delivery';
 import { round2 } from './money';
-import { cleanStoreName, domainOf, faviconFor, isBrandStore, isLowTrustStore, isMarketplace, isSuspiciousStore } from './stores';
+import { cleanStoreName, domainOf, faviconFor, isBrandStore, isLowTrustStore, isMarketplace, isResaleMarket, isSuspiciousStore } from './stores';
 import { taxFor } from './tax';
 import { cleanTitle, hash32 } from './text';
 import { cleanLink, searchLink } from './links';
@@ -85,7 +85,10 @@ export function finalizeOffer(raw: RawOffer, ctx: OfferContext): Offer {
   if (pct != null) tags.add(`${pct}% off`);
   else if (stated != null) tags.add(`${stated}% off`);
   if (raw.coupon) tags.add('Coupon');
-  const marketplace = raw.source === 'ebay' || isMarketplace(raw.store, domain);
+  const resale = isResaleMarket(raw.store, domain);
+  const marketplace = raw.source === 'ebay' || resale || isMarketplace(raw.store, domain);
+  // Our estimated tax applies to the old price too, so "was" and "now" compare like for like.
+  const taxShare = tax.mode === 'estimated' && raw.price > 0 ? addedTax / raw.price : 0;
   if (isLowTrustStore(raw.store, domain) || isSuspiciousStore(raw.store, domain, ctx.country)) tags.add('Unverified seller');
 
   return {
@@ -100,6 +103,7 @@ export function finalizeOffer(raw: RawOffer, ctx: OfferContext): Offer {
     image: raw.image,
     price: round2(raw.price),
     originalPrice: pct != null ? round2(raw.originalPrice as number) : undefined,
+    wasTotal: pct != null ? round2(total + ((raw.originalPrice as number) - raw.price) * (1 + taxShare)) : undefined,
     discountPct: pct ?? stated ?? undefined,
     currency: ctx.currency ?? COUNTRIES[ctx.country].currency,
     shipping,
@@ -112,6 +116,7 @@ export function finalizeOffer(raw: RawOffer, ctx: OfferContext): Offer {
     reviews: raw.reviews && raw.reviews > 0 ? raw.reviews : undefined,
     isBrandStore: isBrandStore(raw.store, raw.brand, domain),
     isMarketplace: marketplace,
+    isResale: resale || undefined,
     inStock: raw.inStock,
     coupon: raw.coupon,
     paymentNote: raw.paymentNote,
