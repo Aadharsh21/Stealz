@@ -50,7 +50,7 @@ export function keyTokens(input: string): string[] {
  * Category and color words count half as much as brand and model names, so "Swarovski Maira
  * pink necklace" isn't a close match for "Swarovski Millenia necklace pink".
  */
-const GENERIC = new Set([
+export const GENERIC = new Set([
   'bag', 'tote', 'handbag', 'purse', 'crossbody', 'shoulder', 'clutch', 'backpack', 'wallet', 'satchel',
   'necklace', 'bracelet', 'ring', 'earring', 'pendant', 'jewelry', 'jewellery', 'watch', 'sunglass',
   'shoe', 'sneaker', 'trainer', 'boot', 'sandal', 'heel', 'loafer', 'jacket', 'coat', 'dress', 'shirt',
@@ -59,18 +59,60 @@ const GENERIC = new Set([
   'red', 'pink', 'purple', 'lilac', 'blue', 'navy', 'green', 'yellow', 'orange', 'gold', 'silver', 'rose',
 ]);
 
+/** Words shoppers and stores use for the same thing, folded to one spelling before matching. */
+const SAME_WORD: Record<string, string> = {
+  lo: 'low', hi: 'high', trainer: 'sneaker', tee: 'tshirt', trouser: 'pant', purse: 'handbag', grey: 'gray',
+  jewellery: 'jewelry', jumper: 'sweater', pullover: 'sweater', specs: 'sunglass', shade: 'sunglass',
+};
+const fold = (t: string) => SAME_WORD[t] ?? t;
+
+/** True when two words are a typo apart: "balence" and "balance", "wayfairer" and "wayfarer". */
+export function isTypoOf(a: string, b: string): boolean {
+  if (a === b) return true;
+  const longest = Math.max(a.length, b.length);
+  if (Math.min(a.length, b.length) < 5 || /\d/.test(a + b)) return false;
+  return editDistance(a, b, longest >= 9 ? 2 : 1) <= (longest >= 9 ? 2 : 1);
+}
+
+/** Edits (insert, delete, change, swap) between two words; stops early past `max`. */
+export function editDistance(a: string, b: string, max = 2): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let before: number[] = [];
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) row[j] = Math.min(row[j], before[j - 2] + 1);
+    }
+    if (Math.min(...row) > max) return max + 1;
+    before = prev;
+    prev = row;
+  }
+  return prev[b.length];
+}
+
+/** A missing model number means a different product, however well the other words match. */
+const WRONG_MODEL = 0.6;
+
 /** Listings scoring at least this are treated as the item the shopper searched for. */
 export const CLOSE_MATCH = 0.8;
 
-/** How well a listing title matches the search, from 0 to 1. */
-export function matchScore(query: string, title: string): number {
+/**
+ * How well a listing title matches the search, from 0 to 1. `implied` holds search words the
+ * item is known to satisfy without saying so: "Nike Air Force 1" is a sneaker.
+ */
+export function matchScore(query: string, title: string, implied?: ReadonlySet<string>): number {
   const q = keyTokens(query);
   if (q.length === 0) return 1;
-  const titleSet = new Set(tokens(title));
+  const titleSet = new Set(tokens(title).map(fold));
   const titleJoined = normalize(title).replace(/\s+/g, '');
   let hit = 0;
   let total = 0;
-  for (const t of q) {
+  let wrongModel = false;
+  for (const word of q) {
+    const t = fold(word);
     if (t === 'women' || t === 'men') {
       const other = t === 'women' ? 'men' : 'women';
       total += 0.5;
@@ -80,9 +122,14 @@ export function matchScore(query: string, title: string): number {
     const weight = GENERIC.has(t) ? 0.5 : 1;
     total += weight;
     // "air force 1" vs "airforce1", "ray ban" vs "rayban"
-    if (titleSet.has(t) || (t.length >= 4 && titleJoined.includes(t))) hit += weight;
+    if (titleSet.has(t) || implied?.has(word) || (t.length >= 4 && titleJoined.includes(t)) || [...titleSet].some((x) => isTypoOf(t, x))) {
+      hit += weight;
+    } else if (/\d/.test(t)) {
+      wrongModel = true;
+    }
   }
-  return total === 0 ? 1 : Math.round((hit / total) * 100) / 100;
+  const score = total === 0 ? 1 : Math.round((hit / total) * 100) / 100;
+  return wrongModel ? Math.min(score, WRONG_MODEL) : score;
 }
 
 export function jaccard(a: string[], b: string[]): number {
@@ -112,7 +159,7 @@ export function productKey(country: string, title: string, googleProductId?: str
 }
 
 // Brands people commonly search for in clothing, bags and accessories (US, UK, UAE, India).
-const BRANDS = [
+export const BRANDS = [
   'Coach', 'Coach Outlet', 'Michael Kors', 'MICHAEL Michael Kors', 'Kate Spade', 'Kate Spade New York', 'Tory Burch',
   'Marc Jacobs', 'Longchamp', 'Furla', 'MCM', 'Guess', 'Fossil', 'Steve Madden', 'Aldo', 'Charles & Keith',
   'Pedro', 'Calvin Klein', 'Tommy Hilfiger', 'Ralph Lauren', 'Polo Ralph Lauren', 'Lauren Ralph Lauren',

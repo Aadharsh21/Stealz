@@ -17,7 +17,8 @@ export function effectiveDays(o: Offer): number {
 export function effectiveTotal(o: Offer): number {
   if (o.totalIsComplete) return o.total;
   const allowance = o.currency === 'INR' ? 79 : o.currency === 'AED' ? 15 : o.currency === 'GBP' ? 5 : 6;
-  return o.total + allowance;
+  // Resale sites add a buyer fee of around a tenth on top of a higher shipping charge.
+  return o.isResale ? o.total * 1.1 + allowance * 2 : o.total + allowance;
 }
 
 export interface ScoredOffer<T extends Offer = Offer> {
@@ -40,8 +41,8 @@ function contenders<T extends Offer>(offers: T[]): T[] {
   const list = available(offers);
   const trusted = list.filter((o) => !isFlagged(o));
   const pool = trusted.length ? trusted : list;
-  const rightColor = pool.filter((o) => !o.colorNote);
-  return rightColor.length ? rightColor : pool;
+  const right = pool.filter((o) => !o.colorNote && !o.fitNote);
+  return right.length ? right : pool;
 }
 
 /**
@@ -68,7 +69,7 @@ export function rankOffers<T extends Offer>(offers: T[], speedWeight = DEFAULT_S
       if (offer.isMarketplace) score += 0.02;
       if (offer.tags.includes('Unverified seller')) score += 0.5;
       if (offer.priceWarning) score += 10;
-      if (offer.colorNote) score += 5;
+      if (offer.colorNote || offer.fitNote) score += 5;
       if (offer.isBrandStore) score -= 0.01;
       if (offer.rating != null && offer.rating < 3.5) score += 0.03;
       return { offer, score };
@@ -85,6 +86,16 @@ export function cheapestOf<T extends Offer>(offers: T[]): T | undefined {
 export function fastestOf<T extends Offer>(offers: T[]): T | undefined {
   const known = contenders(offers).filter((o) => o.delivery.maxDays != null);
   return [...known].sort((a, b) => effectiveDays(a) - effectiveDays(b) || effectiveTotal(a) - effectiveTotal(b))[0];
+}
+
+/** Offers fit to headline a search: from stores rather than resellers, in every size, if any are. */
+export function headliners<T extends Offer>(offers: T[]): T[] {
+  let pool = contenders(offers);
+  for (const keep of [(o: T) => !o.isResale, (o: T) => !o.isMarketplace, (o: T) => !o.sizeNote]) {
+    const next = pool.filter(keep);
+    if (next.length) pool = next;
+  }
+  return pool;
 }
 
 /** One plain sentence explaining why `best` is the recommended pick. */

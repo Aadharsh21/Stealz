@@ -1,7 +1,7 @@
 // Search suggestions shown while typing. Local and free: no API credits are used.
 
 import type { CountryCode } from './types';
-import { normalize } from './text';
+import { BRANDS, editDistance, normalize } from './text';
 
 const COMMON = [
   'Coach Tabby Shoulder Bag 26', 'Coach Willow Tote', 'Coach Tabby Shoulder Bag 20', 'Michael Kors Jet Set Tote',
@@ -38,25 +38,68 @@ export function popularSearches(country: CountryCode): string[] {
   return BY_COUNTRY[country];
 }
 
-/** Suggestions where every typed word matches the start of a word in the suggestion. */
-export function suggest(input: string, country: CountryCode, limit = 6): string[] {
+/** Every suggestion phrase, used to tell a real word from a typo. */
+export function vocabulary(): string[] {
+  return [...COMMON, ...Object.values(BY_COUNTRY).flat(), ...Object.values(EXTRA).flat(), ...CATEGORIES];
+}
+
+export interface Suggestion {
+  text: string;
+  kind: 'item' | 'brand';
+}
+
+/** How well one typed word fits a word in a suggestion: 2 starts it, 1 is a typo of it, 0 no. */
+function wordFit(typed: string, word: string): number {
+  if (word.startsWith(typed)) return 2;
+  if (typed.length < 4 || /\d/.test(typed)) return 0;
+  // Compare against the same number of letters, so typos count before the word is finished.
+  return editDistance(typed, word.slice(0, typed.length), 1) <= 1 || editDistance(typed, word, 1) <= 1 ? 1 : 0;
+}
+
+/**
+ * Products and brands where every typed word starts a word in the suggestion. Small typos still
+ * match, below exact ones.
+ */
+export function suggest(input: string, country: CountryCode, limit = 7): Suggestion[] {
   const words = normalize(input).split(' ').filter(Boolean);
   if (words.length === 0) return [];
-  const pool = [...new Set([...BY_COUNTRY[country], ...EXTRA[country], ...COMMON])];
-  const scored: { text: string; score: number }[] = [];
-  for (const text of pool) {
-    const parts = normalize(text).split(' ');
+  const items = [...new Set([...BY_COUNTRY[country], ...EXTRA[country], ...COMMON])];
+  const pool: Suggestion[] = [
+    ...items.map((text) => ({ text, kind: 'item' as const })),
+    ...BRANDS.map((text) => ({ text, kind: 'brand' as const })),
+  ];
+  const scored: { s: Suggestion; score: number }[] = [];
+  for (const s of pool) {
+    const parts = normalize(s.text).split(' ');
     let score = 0;
     let ok = true;
     for (const w of words) {
-      const idx = parts.findIndex((p) => p.startsWith(w));
-      if (idx === -1) {
+      let fit = 0;
+      let at = -1;
+      parts.forEach((p, i) => {
+        const f = wordFit(w, p);
+        if (f > fit) {
+          fit = f;
+          at = i;
+        }
+      });
+      if (fit === 0) {
         ok = false;
         break;
       }
-      score += idx === 0 ? 3 : 1;
+      score += (at === 0 ? 3 : 1) * fit;
     }
-    if (ok) scored.push({ text, score: score + (BY_COUNTRY[country].includes(text) ? 2 : 0) });
+    if (!ok) continue;
+    // A brand only helps while the shopper is still naming it.
+    if (s.kind === 'brand') score += words.length === 1 && score >= 6 ? 3 : -2;
+    if (BY_COUNTRY[country].includes(s.text)) score += 2;
+    scored.push({ s, score });
   }
-  return scored.sort((a, b) => b.score - a.score || a.text.length - b.text.length).slice(0, limit).map((s) => s.text);
+  scored.sort((a, b) => b.score - a.score || a.s.text.length - b.s.text.length);
+  // At most two brands, so products stay in view.
+  let brands = 0;
+  return scored
+    .filter(({ s }) => s.kind === 'item' || ++brands <= 2)
+    .slice(0, limit)
+    .map(({ s }) => s);
 }

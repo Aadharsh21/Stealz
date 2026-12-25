@@ -24,6 +24,18 @@ const MARKETPLACE_PATTERNS = [
   /\bamazon\b.*\bseller\b/, /\bnoon\b.*\bseller\b/, /\bshop app\b/, /\btrendyol\b/,
 ];
 
+/**
+ * Resale marketplaces for unworn sneakers and streetwear. The pairs are new, but each price is
+ * one person's ask for one size, with buyer fees added at checkout, so a real store's price
+ * always wins "lowest" over theirs.
+ */
+const RESALE_MARKETS = [
+  'stockx', 'flightclub', 'stadiumgoods', 'novelship', 'kickscrew', 'klekt', 'restocks', 'wethenew', 'kickgame',
+  'crepdogcrew', 'culturecircle', 'whatnot', 'hypeboost', 'sneakit', 'thelabconceptclub', 'sneaxx',
+];
+/** Resale markets whose names are ordinary words, matched exactly. */
+const RESALE_MARKETS_EXACT = ['goat', 'laced', 'alias'];
+
 /** Sellers known for very cheap unbranded copies; listed so shoppers see a warning. */
 const LOW_TRUST_PATTERNS = [/\baliexpress\b/, /\bdhgate\b/, /\btemu\b/, /\bwish\b/, /\bshein\b/];
 
@@ -114,6 +126,12 @@ export function isMarketplace(store: string, domain?: string): boolean {
   return MARKETPLACE_PATTERNS.some((re) => re.test(s) || (d ? re.test(d) : false));
 }
 
+/** True for sites where people resell unworn pairs at their own asking price (StockX, GOAT). */
+export function isResaleMarket(store: string, domain?: string): boolean {
+  const names = [storeKey(store), domain ? storeKey(domain) : ''].filter(Boolean);
+  return names.some((n) => RESALE_MARKETS_EXACT.includes(n) || RESALE_MARKETS.some((r) => n.startsWith(r)));
+}
+
 export function isLowTrustStore(store: string, domain?: string): boolean {
   const s = ` ${normalize(store)} `;
   const d = domain ? ` ${normalize(domain)} ` : '';
@@ -178,9 +196,55 @@ export function faviconFor(domain?: string): string | undefined {
   return domain ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64` : undefined;
 }
 
-/** "Amazon.com - Seller" -> "Amazon.com (seller)", trims long store names. */
+/** Names stores use for themselves, for listings that give a web address or lowercase name. */
+const STORE_NAMES = [
+  'StockX', 'GOAT', 'Flight Club', 'Stadium Goods', 'Novelship', 'KICKS CREW', "Dillard's", "Macy's", "Bloomingdale's",
+  'Nordstrom', 'Nordstrom Rack', 'Neiman Marcus', 'Bergdorf Goodman', 'Saks Fifth Avenue', 'Belk', "Kohl's", 'JCPenney',
+  'Zappos', 'Shopbop', 'Revolve', 'FWRD', 'SSENSE', 'Farfetch', 'Mytheresa', 'NET-A-PORTER', 'MR PORTER', 'Cettire',
+  'Italist', 'Editorialist', 'ASOS', 'Zara', 'H&M', 'Uniqlo', 'Mango', 'Foot Locker', 'Finish Line', 'JD Sports', 'eBay', 'Etsy',
+  'Walmart', 'Target', 'Selfridges', 'Harrods', 'John Lewis', 'Flannels', 'Namshi', 'Ounass', '6thStreet', 'Level Shoes',
+  'Myntra', 'AJIO', 'Tata CLiQ', 'Nykaa', 'Flipkart',
+];
+const STORE_NAME_BY_KEY = new Map(STORE_NAMES.map((n) => [squash(n), n]));
+
+/** One key per store however it's written: "Dillard's", "dillards.com" and "www.dillards.com". */
+export function storeKey(store: string): string {
+  const s = store
+    .trim()
+    .replace(/^https?:\/\//i, '')
+    .replace(/^www\./i, '')
+    .replace(/\s+-\s+(global|official.*|.* listing)$/i, '')
+    .replace(/^([a-z0-9-]{2,})\.(com|net|co|co\.uk|com\.au|in|ae|us|uk|shop|store)$/i, '$1');
+  return squash(s);
+}
+
+/** Gives every listing from one store the same name, using the tidiest spelling found. */
+export function unifyStoreNames<T extends { store: string }>(items: T[]): T[] {
+  const spellings = new Map<string, Map<string, number>>();
+  for (const { store } of items) {
+    const names = spellings.get(storeKey(store)) ?? new Map<string, number>();
+    names.set(store, (names.get(store) ?? 0) + 1);
+    spellings.set(storeKey(store), names);
+  }
+  const untidy = (n: string) => Number(/\.[a-z]{2,}$/i.test(n)) + Number(n === n.toLowerCase()) + Number(/\s-\s/.test(n));
+  const chosen = new Map<string, string>();
+  for (const [key, names] of spellings) {
+    chosen.set(key, [...names.entries()].sort((a, b) => untidy(a[0]) - untidy(b[0]) || b[1] - a[1])[0][0]);
+  }
+  return items.map((i) => {
+    const name = chosen.get(storeKey(i.store)) ?? i.store;
+    return name === i.store ? i : { ...i, store: name };
+  });
+}
+
+/** "Amazon.com - Seller" -> "Amazon.com (seller)", "stockx.com" -> "StockX", trims long names. */
 export function cleanStoreName(store: string): string {
   const s = store.replace(/\s+/g, ' ').trim();
+  if (/^ebay - \S/i.test(s) && !/seller$/i.test(s)) return 'eBay';
+  if (/\.|\s-\s/.test(s) || s === s.toLowerCase()) {
+    const known = STORE_NAME_BY_KEY.get(storeKey(s));
+    if (known) return known;
+  }
   if (/^shop\s*-\s*shop app$/i.test(s)) return 'Shop app';
   const seller = s.match(/^(.*?)\s*-\s*Seller$/i);
   if (seller) return `${seller[1]} (seller)`;
